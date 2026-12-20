@@ -482,6 +482,15 @@
   footer .foot-mono{font-family:"IBM Plex Mono", monospace; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase}
 </style>
 <script defer src="/_vercel/insights/script.js"></script>
+
+<style>
+.buy-direto{background:#c9a227;color:#141414;border:1px solid #c9a227;cursor:pointer;font:inherit}
+.compra-direta-form{flex-basis:100%;width:100%;display:flex;flex-direction:column;gap:8px;margin-top:10px;text-align:left}
+.compra-direta-form[hidden]{display:none}
+.compra-direta-form label{font-size:13px;display:flex;flex-direction:column;gap:4px}
+.compra-direta-form input{padding:9px;border-radius:6px;border:1px solid #555;background:#1a1a1a;color:#eee;font:inherit}
+.compra-aviso{font-size:12px;opacity:.75;margin:0}
+</style>
 </head>
 <body>
 
@@ -562,7 +571,14 @@
           <p class="price"><b>R$ 29,90</b><span>eBook</span></p>
           <div class="actions">
             <button type="button" class="resumo-btn">Resumo</button>
-            <a class="buy" href="https://hotmart.com/pt-br/marketplace/produtos/anestesiados/S104443598B" target="_blank" rel="noopener">Comprar ↗</a>
+            <button type="button" class="buy buy-direto" onclick="abrirCompraDireta('anestesiados')">Comprar direto — R$ 29,90</button>
+            <a class="buy buy-hotmart" href="https://hotmart.com/pt-br/marketplace/produtos/anestesiados/S104443598B" target="_blank" rel="noopener">Pela Hotmart ↗</a>
+            <form class="compra-direta-form" id="form-compra-anestesiados" hidden onsubmit="return enviarCompra(event,'anestesiados')">
+              <label>Seu nome<input name="nome" required autocomplete="name"></label>
+              <label>Seu e-mail (é nele que o livro chega)<input name="email" type="email" required autocomplete="email"></label>
+              <button type="submit" class="buy buy-direto">Ir para o pagamento (Pix ou cartão)</button>
+              <p class="compra-aviso">Pagamento seguro pelo Asaas. O livro chega no seu e-mail assim que o pagamento é confirmado.</p>
+            </form>
           </div>
           <button type="button" class="share-btn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartilhar</button>
           <div class="ficha-resumo" hidden>Um moderador de conteúdo passa os dias apagando tragédias das telas — até parar de sentir. Quando conhece Clara, uma mulher que ainda chora diante das notícias, ele encara a própria anestesia. Romance sobre a indiferença coletiva diante da violência e das telas.</div>
@@ -1353,7 +1369,14 @@
           <p class="price"><b>R$ 29,90</b><span>eBook</span></p>
           <div class="actions">
             <button type="button" class="resumo-btn">Resumo</button>
-            <a class="buy" href="https://hotmart.com/pt-br/marketplace/produtos/dinheiro-digital-off-line/T101975807V" target="_blank" rel="noopener">Comprar ↗</a>
+            <button type="button" class="buy buy-direto" onclick="abrirCompraDireta('dinheiro-digital-offline')">Comprar direto — R$ 29,90</button>
+            <a class="buy buy-hotmart" href="https://hotmart.com/pt-br/marketplace/produtos/dinheiro-digital-off-line/T101975807V" target="_blank" rel="noopener">Pela Hotmart ↗</a>
+            <form class="compra-direta-form" id="form-compra-dinheiro-digital-offline" hidden onsubmit="return enviarCompra(event,'dinheiro-digital-offline')">
+              <label>Seu nome<input name="nome" required autocomplete="name"></label>
+              <label>Seu e-mail (é nele que o livro chega)<input name="email" type="email" required autocomplete="email"></label>
+              <button type="submit" class="buy buy-direto">Ir para o pagamento (Pix ou cartão)</button>
+              <p class="compra-aviso">Pagamento seguro pelo Asaas. O livro chega no seu e-mail assim que o pagamento é confirmado.</p>
+            </form>
           </div>
           <button type="button" class="share-btn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartilhar</button>
           <div class="ficha-resumo" hidden>Não-ficção prática: o que acontece com o seu dinheiro no dia em que a rede cair? A partir de apagões e casos reais, o livro percorre a morte anunciada do dinheiro físico e traz glossário e checklist para se preparar.</div>
@@ -3625,6 +3648,23 @@
       } else { fallback(); }
     });
   })();
+</script>
+
+<script>
+function abrirCompraDireta(slug){var f=document.getElementById("form-compra-"+slug);if(f){f.hidden=!f.hidden;}}
+async function enviarCompra(evento,slug){
+  evento.preventDefault();
+  var form=evento.target;
+  var dados=Object.fromEntries(new FormData(form).entries());
+  var botao=form.querySelector("button[type=submit]"); botao.disabled=true; botao.textContent="Gerando o pagamento...";
+  try{
+    var resp=await fetch("/api/criar-cobranca",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({livro:slug,nome:dados.nome,email:dados.email})});
+    var json=await resp.json();
+    if(!resp.ok){alert(json.erro||"Algo deu errado. Tente de novo.");botao.disabled=false;botao.textContent="Ir para o pagamento (Pix ou cartão)";return false;}
+    window.location.href=json.urlPagamento;
+  }catch(e){alert("Algo deu errado. Tente de novo.");botao.disabled=false;botao.textContent="Ir para o pagamento (Pix ou cartão)";}
+  return false;
+}
 </script>
 </body>
 </html>
