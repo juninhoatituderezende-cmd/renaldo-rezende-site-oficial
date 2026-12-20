@@ -1,0 +1,41 @@
+name: Adicionar Vercel Web Analytics
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  adicionar-analytics:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Inserir script do Vercel Analytics antes de </head>
+        run: |
+          python3 - <<'PYEOF'
+          caminho = "renaldo-rezende-site-oficial.html"
+          linha = '<script defer src="/_vercel/insights/script.js"></script>'
+          with open(caminho, encoding="utf-8") as f:
+              conteudo = f.read()
+          if "_vercel/insights/script.js" in conteudo:
+              print("Script ja presente; nada a fazer.")
+              raise SystemExit(0)
+          assert conteudo.count("</head>") == 1, "esperava exatamente um </head>"
+          conteudo = conteudo.replace("</head>", linha + "\n</head>", 1)
+          with open(caminho, "w", encoding="utf-8", newline="") as f:
+              f.write(conteudo)
+          print("Script inserido antes de </head>.")
+          PYEOF
+      - name: Commit e push (e remover este workflow)
+        run: |
+          git config user.name "juninhoatituderezende-cmd"
+          git config user.email "juninhoatituderezende-cmd@users.noreply.github.com"
+          git status --short
+          if ! git diff --quiet -- renaldo-rezende-site-oficial.html; then
+            rm -f .github/workflows/adicionar-vercel-analytics.yml
+            git add renaldo-rezende-site-oficial.html .github/workflows/adicionar-vercel-analytics.yml
+            git diff --cached --stat
+            git commit -m "Adicionar Vercel Web Analytics (script de insights no head)"
+            git push
+          else
+            echo "Sem alteracoes no HTML."
+          fi
