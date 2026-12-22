@@ -4,8 +4,13 @@
 // a URL da página de pagamento do Asaas (invoiceUrl), para onde o site
 // redireciona o comprador. O pagamento em si acontece no Asaas — nenhum
 // dado de cartão passa pelo nosso site.
+//
+// O campo "livro" aceita tanto o slug de um livro avulso quanto o de um
+// PACOTE de série (ex.: "pacote-legado-de-tesla"): a cobrança nasce com o
+// preço/título do produto resolvido e externalReference = slug recebido —
+// é por ele que o webhook sabe o que entregar (1 livro ou a série toda).
 
-const { buscarLivro } = require("../lib/catalogo");
+const { buscarProduto } = require("../lib/catalogo");
 const { obterOuCriarCliente, criarCobrancaLivro } = require("../lib/asaas");
 
 module.exports = async (req, res) => {
@@ -15,8 +20,8 @@ module.exports = async (req, res) => {
   try {
     const { livro: slug, nome, email } = req.body || {};
 
-    const livro = buscarLivro(slug);
-    if (!livro) {
+    const produto = buscarProduto(slug);
+    if (!produto) {
       return res.status(404).json({ erro: "Livro não encontrado ou não está à venda na loja direta." });
     }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -26,7 +31,7 @@ module.exports = async (req, res) => {
     const cliente = await obterOuCriarCliente({ nome, email });
     const cobranca = await criarCobrancaLivro({
       cliente,
-      livro: { ...livro, slug },
+      livro: { titulo: produto.titulo, preco: produto.preco, slug },
       emailComprador: email,
     });
 
