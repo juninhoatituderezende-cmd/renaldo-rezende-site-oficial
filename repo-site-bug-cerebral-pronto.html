@@ -286,6 +286,19 @@
   .colecao-nota{font-size:.86rem; color:var(--muted); border:1px dashed var(--gold-dim); border-radius:var(--radius); padding:12px 14px; margin:0 0 16px; background:var(--bg-2)}
   .colecao-nota strong{color:var(--ink)}
   @media(min-width:920px){.colecao-capas figure{width:138px}}
+  /* Mobile: conter os cards das coleções na largura da tela — o carrossel rola
+     DENTRO do card e a página não rola para os lados. Desktop intocado. */
+  @media(max-width:919px){
+    html,body{overflow-x:clip}
+    .colecoes-grid{grid-template-columns:minmax(0,1fr)}
+    .colecao-card{min-width:0; max-width:100%; padding:20px 16px; overflow:hidden}
+    .colecao-capas{min-width:0; max-width:100%; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch}
+    .colecao-precos li span{min-width:0; overflow-wrap:break-word}
+    .colecao-card .buy{max-width:100%; white-space:normal}
+    .colecao-card .compra-direta-form{flex-basis:auto; width:100%; max-width:100%}
+    .book .compra-direta-form{width:100%; max-width:100%}
+    .compra-direta-form input{width:100%; max-width:100%}
+  }
 
   .hidden{display:none !important}
 
