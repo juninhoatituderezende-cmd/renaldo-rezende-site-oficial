@@ -4,16 +4,19 @@
 //   1) valida o token do webhook (cabeçalho "asaas-access-token");
 //   2) confirma que é evento de pagamento aprovado (PAYMENT_CONFIRMED para
 //      cartão, PAYMENT_RECEIVED para Pix/boleto com valor disponível);
-//   3) identifica o livro pelo externalReference da cobrança;
+//   3) identifica o produto pelo externalReference da cobrança — pode ser
+//      um livro avulso OU um pacote de série (slug "pacote-...");
 //   4) busca o e-mail do comprador no cadastro do cliente Asaas;
-//   5) gera o link de download assinado (48h) e envia o e-mail de entrega;
+//   5) gera o(s) link(s) de download assinado(s) (48h) e envia o e-mail de
+//      entrega — avulso: 1 link no e-mail atual; pacote: UM link por livro,
+//      todos num ÚNICO e-mail de coleção;
 //   6) responde 200 rápido — o Asaas pausa a fila se o endpoint falhar
 //      15 vezes seguidas, então nunca responder erro à toa.
 
 const crypto = require("crypto");
-const { buscarLivro } = require("../lib/catalogo");
+const { buscarProduto } = require("../lib/catalogo");
 const { gerarTokenDownload } = require("../lib/assinatura");
-const { enviarEmailEntrega } = require("../lib/email");
+const { enviarEmailEntrega, enviarEmailEntregaPacote } = require("../lib/email");
 const { jaEntregou, marcarEntregue } = require("../lib/pedidos");
 
 const EVENTOS_DE_PAGAMENTO = ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"];
@@ -53,10 +56,11 @@ module.exports = async (req, res) => {
   }
 
   try {
-    // 3) Qual livro? O slug viajou no externalReference desde a cobrança.
+    // 3) Qual produto? O slug viajou no externalReference desde a cobrança.
+    //    buscarProduto resolve livro avulso e pacote de série.
     const slug = payment.externalReference;
-    const livro = buscarLivro(slug);
-    if (!livro) {
+    const produto = buscarProduto(slug);
+    if (!produto) {
       console.error("[webhook] externalReference desconhecido:", slug);
       return res.status(200).json({ recebido: true, ignorado: "livro desconhecido" });
     }
@@ -70,10 +74,31 @@ module.exports = async (req, res) => {
     const email = await emailDoCliente(payment.customer);
     if (!email) throw new Error("Cliente sem e-mail no Asaas: " + payment.customer);
 
-    // 5) Link assinado (48h) + e-mail de entrega com a capa.
+    // 5) Link(s) assinado(s) (48h) + e-mail de entrega.
+    if (produto.tipo === "pacote") {
+      // Pacote: um token por item (o token carrega o slug do LIVRO, que é
+      // o que api/download.js sabe servir) e um único e-mail de coleção.
+      const entregas = produto.itens.map((item) => {
+        const token = gerarTokenDownload({ slugLivro: item.slug, emailComprador: email, validadeHoras: 48 });
+        return { titulo: item.titulo, urlDownload: `${process.env.SITE_URL}/api/download?token=${token}` };
+      });
+      await enviarEmailEntregaPacote({
+        para: email,
+        pacote: { titulo: produto.titulo, slug },
+        entregas,
+        validadeHoras: 48,
+      });
+      await marcarEntregue(payment.id);
+      console.log(
+        `[webhook] Entrega de pacote enviada: pacote=${slug} itens=${entregas.length} para=${email} pagamento=${payment.id}`
+      );
+      return res.status(200).json({ recebido: true, entregue: true });
+    }
+
+    // Livro avulso: comportamento original, inalterado.
     const token = gerarTokenDownload({ slugLivro: slug, emailComprador: email, validadeHoras: 48 });
     const urlDownload = `${process.env.SITE_URL}/api/download?token=${token}`;
-    await enviarEmailEntrega({ para: email, livro: { ...livro, slug }, urlDownload, validadeHoras: 48 });
+    await enviarEmailEntrega({ para: email, livro: { titulo: produto.titulo, slug }, urlDownload, validadeHoras: 48 });
 
     await marcarEntregue(payment.id);
     console.log(`[webhook] Entrega enviada: livro=${slug} para=${email} pagamento=${payment.id}`);
